@@ -122,6 +122,10 @@ pytest -q
 
 ---
 
+## Docker 部署
+
+联网构建机下载依赖并打包镜像，离线部署机校验制品、导入镜像并运行容器。详见 [Docker 离线部署](deploy/README.md)。
+
 ## 文档
 
 - [重构架构与迁移方案](docs/REFACTOR_PLAN.md)

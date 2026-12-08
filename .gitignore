@@ -233,3 +233,5 @@ backend/data/
 # 本地排查脚本与样例文档，不入库
 backend/_probe_*.py
 test/*.docx
+deploy/artifacts/
+# /.codex/AGENTS.md

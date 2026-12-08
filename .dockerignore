@@ -1,0 +1,17 @@
+.git
+.codex
+.cursor
+.vscode
+**/.env
+**/.env.*
+**/__pycache__
+**/.pytest_cache
+frontend/node_modules
+frontend/dist
+backend/data
+backend/logs
+backend/templates
+backend/tests
+deploy/artifacts
+docs
+test
