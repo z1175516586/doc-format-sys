@@ -43,7 +43,7 @@ class HistoryService:
         self._files.mkdir(parents=True, exist_ok=True)
         self._nodes_path = self.root / str(config["nodes_filename"])
         self._path = self.root / str(config["records_filename"])
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
         self._stamp = LineageStamp()
         self._modified_message = str(config["modified_message"])
         self._missing_file = str(config["missing_file_message"])
@@ -63,7 +63,7 @@ class HistoryService:
     def inspect(self, path: Path, filename: str) -> dict[str, Any]:
         """查看转换树，不创建新节点。系统里没见过就当作首次上传。"""
         digest = self.file_hash(path)
-        node_id = self._stamp.read(path)
+        node_id = self._stamp.read(path) if path.suffix.lower() != ".doc" else None
         node, modified = self._match_node(node_id, digest)
         if node is None:
             return {
@@ -89,26 +89,27 @@ class HistoryService:
         }
 
     def ensure_source(self, path: Path, filename: str) -> dict[str, Any]:
-        """转换前确保源文档在树上。没见过就新建根节点，并保存带身份的副本。"""
+        """登记源节点。.doc 保留原件并按哈希识别，.docx 副本写入身份标识。"""
         digest = self.file_hash(path)
-        stamped_id = self._stamp.read(path)
-        node, modified = self._match_node(stamped_id, digest)
-        if node is not None:
-            return {"node": node, "modified": modified, "created": False}
+        stamped_id = self._stamp.read(path) if path.suffix.lower() != ".doc" else None
+        with self._lock:
+            node, modified = self._match_node(stamped_id, digest)
+            if node is not None:
+                return {"node": node, "modified": modified, "created": False}
 
-        node_id = stamped_id or uuid.uuid4().hex
-        stored = self._store_copy(path, node_id)
-        node = self._append_node(
-            node_id=node_id,
-            file_name=filename,
-            file_path=stored,
-            ingest_hash=digest,
-            stored_hash=self.file_hash(stored),
-            parent_id=None,
-            origin="upload",
-        )
-        logger.info("历史节点已建立 %s origin=upload", node_id)
-        return {"node": node, "modified": False, "created": True}
+            node_id = stamped_id or uuid.uuid4().hex
+            stored = self._store_copy(path, node_id)
+            node = self._append_node(
+                node_id=node_id,
+                file_name=filename,
+                file_path=stored,
+                ingest_hash=digest,
+                stored_hash=self.file_hash(stored),
+                parent_id=None,
+                origin="upload",
+            )
+            logger.info("历史节点已建立 %s origin=upload", node_id)
+            return {"node": node, "modified": False, "created": True}
 
     def register_success(
         self,
@@ -338,9 +339,10 @@ class HistoryService:
         return None
 
     def _store_copy(self, source: Path, node_id: str) -> str:
-        dest = self._files / f"{node_id}.docx"
+        suffix = source.suffix.lower()
+        dest = self._files / f"{node_id}{suffix}"
         shutil.copy2(source, dest)
-        if self._stamp.read(dest) != node_id:
+        if suffix == ".docx" and self._stamp.read(dest) != node_id:
             self._stamp.write(dest, node_id)
         return str(dest)
 

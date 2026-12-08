@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 from pathlib import Path
 
 
@@ -131,3 +132,28 @@ def test_history_lists_records(api_client, sample_docx: Path) -> None:
     response = api_client.get("/api/v1/history")
     assert response.status_code == 200
     assert "total" in response.json()
+
+
+def test_legacy_doc_keeps_original_and_records_conversion_failure(api_client) -> None:
+    """无引擎环境也应先登记 .doc，再在任务里报告格式转换失败。"""
+    original = b"legacy Word test payload"
+    files = {"file": ("旧版.DOC", original, "application/msword")}
+    response = api_client.post("/api/v1/documents/convert", files=files)
+    assert response.status_code == 200
+    task = response.json()
+    api_client.get(task["events_url"]).raise_for_status()
+    detail = api_client.get(f"/api/v1/tasks/{task['task_id']}").json()
+    assert detail["state"] == "failed"
+    assert "源文件格式转换" in detail["error"]["message"]
+
+    node_id = api_client.post("/api/v1/history/inspect", files=files).json()["current_node_id"]
+    download = api_client.get(f"/api/v1/history/nodes/{node_id}/file")
+    assert download.headers["content-type"] == "application/msword"
+    assert download.content == original
+
+    sync = api_client.post("/api/v1/documents/convert-sync", files=files)
+    assert "源文件格式转换" in sync.json()["message"]
+    digest = hashlib.sha256(original).hexdigest()
+    records = api_client.get(f"/api/v1/history/by-hash/{digest}").json()["items"]
+    assert len(records) >= 2
+    assert all(r["parent_id"] == node_id and not r["success"] for r in records)

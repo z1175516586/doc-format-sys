@@ -127,7 +127,7 @@ def _attach_source_node(request: FormatRequest) -> FormatRequest:
 
 @router.post("/convert", summary="提交文档排版任务（异步）")
 async def convert_async(
-    file: UploadFile = File(..., description="待排版文档（docx）"),
+    file: UploadFile = File(..., description="待排版文档（.doc 或 .docx）"),
     template_file: UploadFile | None = File(None, description="自定义模板（docx）"),
     template_id: str | None = Form(None, description="已注册模板 ID"),
     toc_title: str | None = Form(None),
@@ -189,7 +189,7 @@ async def convert_async(
     response_class=FileResponse,
 )
 async def convert_sync(
-    file: UploadFile = File(..., description="待排版文档（docx）"),
+    file: UploadFile = File(..., description="待排版文档（.doc 或 .docx）"),
     template_file: UploadFile | None = File(None),
     template_id: str | None = Form(None),
     toc_title: str | None = Form(None),

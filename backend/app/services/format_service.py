@@ -254,7 +254,10 @@ class DocumentFormatService:
             raise UnsupportedFormatError(f"仅支持 {', '.join(allowed)}，收到 {suffix}")
 
         if suffix == ".doc":
-            state.source_path = self._convert_doc_to_docx(state.source_path)
+            try:
+                state.source_path = self._convert_doc_to_docx(state.source_path)
+            except AppError as exc:
+                raise LayoutError(f"源文件格式转换（.doc → .docx）失败：{exc.message}") from exc
 
         state.package = DocxPackage.open(state.source_path)
         state.output_path.parent.mkdir(parents=True, exist_ok=True)

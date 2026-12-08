@@ -44,7 +44,8 @@ async def inspect_lineage(file: UploadFile = File(..., description="待识别的
 @router.get("/nodes/{node_id}/file", summary="下载转换树中的文档节点", response_class=FileResponse)
 def download_node_file(node_id: str) -> FileResponse:
     path, name = get_history_service().node_file(node_id)
-    return FileResponse(path, filename=name, media_type=_DOCX_MEDIA_TYPE)
+    media_type = "application/msword" if path.suffix.lower() == ".doc" else _DOCX_MEDIA_TYPE
+    return FileResponse(path, filename=name, media_type=media_type)
 
 
 @router.get("/by-hash/{source_hash}", summary="按源文件哈希查同源记录")
